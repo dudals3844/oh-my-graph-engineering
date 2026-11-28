@@ -1,4 +1,7 @@
 import json
+import os
+from pathlib import Path
+import subprocess
 
 from omge import codex
 
@@ -43,3 +46,15 @@ def test_pre_mcp_does_not_grant_ownership(monkeypatch):
 
     monkeypatch.setattr(codex.hooks, "main", fail)
     assert codex.main("pre-tool-use", json.dumps({"tool_name": "mcp__wf__wf_start"})) == 0
+
+
+def test_stop_hook_blocks_on_uv_failure(tmp_path):
+    uv = tmp_path / "uv"
+    uv.write_text("#!/bin/sh\nexit 1\n")
+    uv.chmod(0o755)
+    config = json.loads((Path(__file__).parents[1] / "hooks" / "codex.json").read_text())
+    command = config["hooks"]["Stop"][0]["hooks"][0]["command"]
+    result = subprocess.run(command, shell=True, capture_output=True, text=True,
+                            env={**os.environ, "PATH": str(tmp_path), "PLUGIN_ROOT": str(tmp_path)})
+    assert result.returncode == 2
+    assert "blocking stop" in result.stderr
