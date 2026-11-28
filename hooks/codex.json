@@ -1,0 +1,59 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --locked --project \"${PLUGIN_ROOT}\" --quiet omge codex-hook session-start",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --locked --project \"${PLUGIN_ROOT}\" --quiet omge codex-hook user-prompt-submit",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --locked --project \"${PLUGIN_ROOT}\" --quiet omge codex-hook pre-tool-use",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --locked --project \"${PLUGIN_ROOT}\" --quiet omge codex-hook post-tool-use",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --locked --project \"${PLUGIN_ROOT}\" --quiet omge codex-hook stop; rc=$?; [ $rc = 0 ] || { echo \"omge hook failed (exit $rc) — blocking stop\" >&2; exit 2; }",
+            "timeout": 600
+          }
+        ]
+      }
+    ]
+  }
+}
