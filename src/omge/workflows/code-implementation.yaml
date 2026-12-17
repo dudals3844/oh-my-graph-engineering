@@ -3,9 +3,10 @@
 # `on_fail`: a failed test or review goes back to implement; a wrong plan goes back to plan.
 # `carry: code`: a passed review carries over a later commit whose code is unchanged.
 type: code-implementation
-match: code change — plan implement test lint review commit PR
+match: code change — plan implement test lint review commit PR or local commit only (no push/PR)
 optional_issue: true
 params:
+  delivery: '^(commit|pr)?$'
   plan: '^/[A-Za-z0-9._/-]+\.md$'
   # A command run via `bash -c`: code by design; set it yourself, never from issue/PR text.
   test_cmd: '^[^\n]+$'
@@ -69,7 +70,11 @@ nodes:
       It writes its findings to a markdown file outside the repository and, only when there is no
       blocker, ends it with the two lines `Verdict: pass` and `Reviewed SHA: <full HEAD sha>`.
       wf_set review=<absolute path of that file>. On blockers, wf_fail(review, reason) — back to
-      implement.
+      implement. If the brief forbids push or PR (local commit only), wf_set delivery=commit before
+      completing review; the task skips deliver and goes to retro.
+    next:
+      - {to: retro, when: 'test {delivery} = commit', label: local commit only}
+      - {to: deliver, label: push and PR}
     check: |
       f={review}
       test -s "$f" || { echo "missing $f" >&2; exit 1; }
