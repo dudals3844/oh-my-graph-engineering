@@ -9,7 +9,7 @@ import sys
 import pytest
 
 from omge import checks, graph, library, store
-from tests.conftest import ISSUE
+from tests.conftest import ISSUE, close, start, statuses
 
 PARAMS = {
     "pr": "12",
@@ -140,3 +140,19 @@ def test_issue_ruff_checks_only_configured_changed_surviving_files(issue_test_ch
     assert (code == 0) is ok, output
     if case == "lint_error":
         assert "F401" in output and "old_debt.py" not in output
+
+
+@pytest.mark.parametrize("delivery", ["commit", ""])
+def test_code_implementation_delivery_route(repo, delivery):
+    tid = start(repo, type_="code-implementation", issue=None, title="code change",
+                params={"delivery": delivery} if delivery else {})
+    close(tid, "plan", "implement", "test", "review")
+    conn = store.connect()
+    task = store.get_task(conn, tid)
+    t = graph.parse(task["graph"])
+    ready = [node["id"] for node in graph.ready(t, store.node_rows(conn, tid))]
+    if delivery:
+        assert statuses(tid)["deliver"] == "skipped"
+        assert ready == ["retro"]
+    else:
+        assert ready == ["deliver"]
