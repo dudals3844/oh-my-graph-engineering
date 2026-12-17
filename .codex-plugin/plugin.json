@@ -1,0 +1,7 @@
+{
+  "name": "omge",
+  "version": "0.1.2",
+  "description": "Graph-enforced workflows",
+  "hooks": "./hooks/codex.json",
+  "mcpServers": "./mcp.json"
+}

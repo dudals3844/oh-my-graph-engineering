@@ -246,3 +246,26 @@ uv sync --locked --extra dev && uv run pytest -q
 ## 라이선스
 
 MIT, [LICENSE](LICENSE) 참고.
+
+## Codex 플러그인 (실험적 지원)
+
+Codex CLI 0.172.0과 `uv`를 설치하고 이 저장소를 복제한 뒤 실행합니다.
+
+```sh
+codex --enable plugins plugin marketplace add /absolute/path/to/oh-my-graph-engineering
+codex --enable plugins plugin add omge@omge-marketplace
+```
+
+이후 세션에서도 사용하려면 `~/.codex/config.toml`에 `[features] plugins = true`를
+설정하고 `/hooks`에서 OMGE 훅을 검토·신뢰하세요. 훅을 신뢰하기 전에는 MCP만
+사용 가능하며 그래프 게이트는 실행되지 않습니다. 다른 Codex 버전에서는 지원이
+다를 수 있습니다. 로컬 저장소를 업데이트한 뒤 플러그인을 다시 설치하세요.
+
+Codex 어댑터는 OMGE 작업 상태와 검사를 공유하고 `apply_patch`, MCP 및 Stop
+이벤트를 처리합니다. 훅은 보안 경계가 아닙니다. Codex 도구 적용 범위에 예외가
+있으며 셸 쓰기는 사전 검사를 우회할 수 있습니다. Claude 전용 skill, agent 및
+독립 리뷰 영수증은 변환되지 않으므로 이를 요구하는 그래프는 Codex만으로 완료할
+수 없습니다. 포함된 스킬과 워크플로 안내에도 Claude 전용 내용이 있을 수 있습니다.
+Codex는 기본적으로 사용자 지정 `WF_DB` 환경 변수를 MCP 서버에 전달하지 않습니다.
+서버와 훅에 동일한 값을 명시적으로 전달하지 않는 한 설정하지 마세요. 해당 워크플로는
+게이트를 우회하지 말고 Claude에서 사용하세요.
