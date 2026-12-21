@@ -64,6 +64,8 @@ EN: dict[str, str] = {
     "graph.revise_protected": ("`{nid}` is a protected gate — a running task cannot delete it, change"
                                " it, or detach what follows it; change the type and start a new task"),
     "graph.revise_summary": "changed: {parts} — {reason}",
+    "graph.revise_agent_invalidated": "  `{nid}`: agent call invalidated; call {names} again.",
+    "graph.retro_next": "  Next: record wf_retro before wf_complete(retro).",
     "graph.none": "none",
     "graph.skill": "skill",
     "graph.required": "required",
@@ -188,6 +190,8 @@ KO: dict[str, str] = {
     "graph.revise_agent": "pending 노드 {ids} 의 agent 를 바꾸거나 없앨 수 없다 — `wf_waive`",
     "graph.revise_protected": ("`{nid}` 는 보호 게이트다 — 실행 중인 task 에서 지우거나 바꾸거나 그 뒤 노드를"
                                " 떼어낼 수 없다. type 을 바꾸고 새 task 를 시작한다"),
+    "graph.revise_agent_invalidated": "  `{nid}`: 에이전트 호출 증거가 무효화됨; {names} 를 다시 호출하라.",
+    "graph.retro_next": "  다음: wf_complete(retro) 전에 wf_retro 판정을 기록하라.",
     "graph.revise_summary": "변경: {parts} — {reason}",
     "graph.none": "없음",
     "graph.skill": "스킬",

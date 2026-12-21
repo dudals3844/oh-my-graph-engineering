@@ -379,3 +379,26 @@ def test_revise_cannot_remove_a_pending_check_less_gated_node(workflows, repo, g
         without_r = [line for line in AGENTED.splitlines(True) if "{id: r," not in line]
         graph.revise(conn, store.get_task(conn, tid),
                      "".join(without_r).replace("after: [r]", "after: [a]"), "drop")
+
+
+def test_revise_reports_only_newly_invalidated_agent_calls(workflows, repo):
+    tid = _tid(workflows, repo)
+    _complete(tid, "a")
+    _agent(repo, "demo-executor")
+    result = server.wf_revise({"nodes": {"r": {"timeout": 42}}}, "changed", task=tid)
+    assert "r" in result and "demo-executor" in result and "invalidated" in result
+    result = server.wf_revise({"nodes": {"r": {"timeout": 43}}}, "changed again", task=tid)
+    assert "invalidated" not in result
+    _agent(repo, "demo-executor")
+    result = server.wf_revise({"nodes": {"a": {"timeout": 42}}}, "unrelated", task=tid)
+    assert "invalidated" not in result
+
+
+def test_retro_ready_says_to_record_retro_before_completing(tid, repo):
+    _complete(tid, "a")
+    _agent(repo, "demo-executor")
+    result = server.wf_complete("r", "done", task=tid)
+    assert "wf_retro" in result and "wf_complete" in result
+    assert result.index("wf_retro") < result.index("wf_complete")
+    store.set_retro(store.connect(), tid, "", "skip", None)
+    assert "before wf_complete" not in _status(tid)
