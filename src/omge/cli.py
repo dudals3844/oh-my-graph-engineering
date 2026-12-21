@@ -36,6 +36,8 @@ def main(argv: list[str] | None = None) -> int:
     hook = sub.add_parser(
         "hook", help=t("cli.hook_help"), description=t("cli.hook_description"))
     hook.add_argument("event", choices=EVENTS, help=t("cli.event_help"))
+    codex_hook = sub.add_parser("codex-hook")
+    codex_hook.add_argument("event", choices=EVENTS)
     status = sub.add_parser(
         "status", help=t("cli.status_help"), description=t("cli.status_description"))
     status.add_argument("--all", action="store_true",
@@ -43,6 +45,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "hook":
         return hooks.main(args.event, sys.stdin.read())
+    if args.command == "codex-hook":
+        from . import codex
+        return codex.main(args.event, sys.stdin.read())
     conn = store.connect()
     tasks = conn.execute(f"SELECT * FROM task WHERE state IN {store.OPEN_STATES!r}").fetchall()
     if not tasks:

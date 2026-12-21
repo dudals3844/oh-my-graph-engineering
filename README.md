@@ -246,3 +246,28 @@ uv sync --locked --extra dev && uv run pytest -q
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+## Codex plugin (experimental)
+
+With Codex CLI 0.172.0 and `uv` installed, clone this repository, then run:
+
+```sh
+codex --enable plugins plugin marketplace add /absolute/path/to/oh-my-graph-engineering
+codex --enable plugins plugin add omge@omge-marketplace
+```
+
+Enable plugins for subsequent sessions with `[features] plugins = true` in
+`~/.codex/config.toml`, and review and trust OMGE's hooks using `/hooks`.
+Without trusted hooks, the MCP server is available but the graph gates do not
+run. Plugin and hook support may vary in other Codex versions. To update a local
+installation, reinstall the plugin after updating the checkout.
+
+The Codex adapter shares OMGE's task state and checks, and handles Codex
+`apply_patch`, MCP and Stop events. These hooks are not a security boundary:
+Codex tool coverage has exceptions and shell writes can bypass pre-tool checks.
+Claude-specific skill, agent and independent review receipts are not translated;
+graphs requiring them cannot be completed in Codex alone. Bundled skills and
+workflow instructions may also contain Claude-specific guidance. Codex does not pass a
+custom `WF_DB` environment variable to the MCP server by default; do not set it
+unless the same value is explicitly passed to both the server and hooks. Use Claude for
+those workflows rather than bypassing their gates.

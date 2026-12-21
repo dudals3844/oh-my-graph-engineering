@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "wf": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "--locked", "--quiet", "omge-mcp"],
+      "cwd": "."
+    }
+  }
+}
