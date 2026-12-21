@@ -619,25 +619,14 @@ def _resumed(conn: sqlite3.Connection, response: object) -> str | None:
 def _texts(value: object):
     """Response text, walked like `accepted`: a str, a list, or a dict's text/content/result."""
     if isinstance(value, str):
-        try:
-            parsed = json.loads(value)
-        except (ValueError, TypeError):
-            yield value
-        else:
-            if isinstance(parsed, (dict, list, str)) and parsed != value:
-                yield from _texts(parsed)
-            else:
-                yield value
+        yield value
     elif isinstance(value, list):
         for v in value:
             yield from _texts(v)
     elif isinstance(value, dict):
         for key in ("text", "content", "result"):
             if key in value:
-                if key == "text" and isinstance(value[key], str):
-                    yield value[key]
-                else:
-                    yield from _texts(value[key])
+                yield from _texts(value[key])
 
 
 def post_tool_use(conn: sqlite3.Connection, session: str, tool: str, tool_input: dict,  # noqa: C901
@@ -688,7 +677,15 @@ def post_tool_use(conn: sqlite3.Connection, session: str, tool: str, tool_input:
         name = f"{called}{' (agent)' if in_agent else ''}"
         # Any subagent but a fork (which inherits the parent's context) is independent.
         reviewer = tool in ("Agent", "SendMessage") and called != "fork"
-        verdict = (graph.verdict("\n".join(_texts(response)))
+        review_response = response
+        if tool == "Agent" and not in_agent and isinstance(response, str):
+            try:
+                parsed = json.loads(response)
+                if isinstance(parsed, (dict, list)):
+                    review_response = parsed
+            except ValueError:
+                pass
+        verdict = (graph.verdict("\n".join(_texts(review_response)))
                    if tool == "Agent" and not in_agent else None)
         if tool == "Agent":
             aid = (_payload(response) or {}).get("agentId")
