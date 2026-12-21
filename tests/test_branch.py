@@ -179,6 +179,19 @@ def test_one_run_ready_takes_at_most_one_loop_and_clears_the_redone_params(workf
     assert json.loads(store.get_task(conn, tid)["params"]) == {"pkg": "x"}
 
 
+def test_loop_back_prevents_running_a_no_longer_ready_sibling(workflows, repo):
+    workflow = LOOP.replace("  - {id: retro}", "  - {id: sibling, after: [pr], check: 'test -d .'}\n  - {id: retro}")
+    (workflows / "lp.yaml").write_text(workflow)
+    Path(repo, "again").touch()
+    tid = start(repo, type_="lp", params={"pr": "7", "pkg": "x"})
+    conn = store.connect()
+    checks.run_ready(conn, store.get_task(conn, tid), time.monotonic() + 60)
+    rows = store.node_rows(conn, tid)
+    assert rows["package"]["status"] == "pending"
+    assert rows["sibling"]["status"] == "pending"
+    assert rows["sibling"]["attempts"] == 0
+
+
 def test_when_runs_within_the_stop_deadline(branchy, repo):
     conn = store.connect()
     task = store.get_task(conn, branchy)
