@@ -1,6 +1,6 @@
 [project]
 name = "omge"
-version = "0.1.3"
+version = "0.1.4"
 description = "Graph-enforced workflows for Claude Code"
 readme = "README.md"
 license = "MIT"
