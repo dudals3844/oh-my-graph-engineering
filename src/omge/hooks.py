@@ -619,11 +619,15 @@ def _resumed(conn: sqlite3.Connection, response: object) -> str | None:
 def _texts(value: object):
     """Response text, walked like `accepted`: a str, a list, or a dict's text/content/result."""
     if isinstance(value, str):
-        yield value
         try:
-            yield from _texts(json.loads(value))
+            parsed = json.loads(value)
         except (ValueError, TypeError):
-            return
+            yield value
+        else:
+            if isinstance(parsed, (dict, list, str)) and parsed != value:
+                yield from _texts(parsed)
+            else:
+                yield value
     elif isinstance(value, list):
         for v in value:
             yield from _texts(v)
