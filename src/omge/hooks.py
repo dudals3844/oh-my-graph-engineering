@@ -634,7 +634,10 @@ def _texts(value: object):
     elif isinstance(value, dict):
         for key in ("text", "content", "result"):
             if key in value:
-                yield from _texts(value[key])
+                if key == "text" and isinstance(value[key], str):
+                    yield value[key]
+                else:
+                    yield from _texts(value[key])
 
 
 def post_tool_use(conn: sqlite3.Connection, session: str, tool: str, tool_input: dict,  # noqa: C901

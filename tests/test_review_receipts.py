@@ -82,6 +82,21 @@ def test_hook_records_same_verdict_for_json_response(workflows, repo, monkeypatc
     assert json.loads(row[0])["verdict"] == verdict
 
 
+@pytest.mark.parametrize("serialized", [False, True])
+@pytest.mark.parametrize("blocking", ['{"severity":"MAJOR"}', '{"verdict":"revise"}'])
+def test_hook_preserves_json_review_body(workflows, repo, monkeypatch, serialized, blocking):
+    tid = _task(workflows, repo, monkeypatch)
+    head = _head(repo)
+    response = {"content": [{"type": "text", "text": blocking},
+                            {"type": "text", "text": f"Verdict: pass\nReviewed SHA: {head}\n"}]}
+    hooks.post_tool_use(store.connect(), "s1", "Agent", {"subagent_type": "reviewer"},
+                        json.dumps(response) if serialized else response)
+    row = store.connect().execute(
+        "SELECT detail FROM event WHERE task = ? AND node = 'h' AND kind = 'review'", (tid,)
+    ).fetchone()
+    assert json.loads(row[0])["verdict"] == "blocking"
+
+
 def test_a_blank_line_around_the_verdict_is_not_a_pass():
     sha = "a" * 40
     assert graph.verdict(f"Verdict: pass\n\nReviewed SHA: {sha}")[0] != "pass"
