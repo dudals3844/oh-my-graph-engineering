@@ -620,10 +620,6 @@ def _texts(value: object):
     """Response text, walked like `accepted`: a str, a list, or a dict's text/content/result."""
     if isinstance(value, str):
         yield value
-        try:
-            yield from _texts(json.loads(value))
-        except (ValueError, TypeError):
-            return
     elif isinstance(value, list):
         for v in value:
             yield from _texts(v)
@@ -681,7 +677,15 @@ def post_tool_use(conn: sqlite3.Connection, session: str, tool: str, tool_input:
         name = f"{called}{' (agent)' if in_agent else ''}"
         # Any subagent but a fork (which inherits the parent's context) is independent.
         reviewer = tool in ("Agent", "SendMessage") and called != "fork"
-        verdict = (graph.verdict("\n".join(_texts(response)))
+        review_response = response
+        if tool == "Agent" and not in_agent and isinstance(response, str):
+            try:
+                parsed = json.loads(response)
+                if isinstance(parsed, (dict, list)):
+                    review_response = parsed
+            except ValueError:
+                pass
+        verdict = (graph.verdict("\n".join(_texts(review_response)))
                    if tool == "Agent" and not in_agent else None)
         if tool == "Agent":
             aid = (_payload(response) or {}).get("agentId")

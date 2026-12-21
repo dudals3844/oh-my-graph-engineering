@@ -554,6 +554,9 @@ def run_ready(
         if not todo:
             return failed, closed
         for node in todo:
+            if node["id"] not in {n["id"] for n in graph.ready(
+                    t, store.node_rows(conn, task["id"]))}:
+                continue
             tried.add(node["id"])
             task = store.get_task(conn, task["id"])  # params may have been cleared
             code, tail = attempt(conn, task, node, deadline)

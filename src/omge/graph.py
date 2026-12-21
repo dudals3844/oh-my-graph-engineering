@@ -552,6 +552,8 @@ def revise(conn: sqlite3.Connection, task: sqlite3.Row, graph: str | dict | list
     body = submitted(graph, old["type"], old["match"])
     new = parse(body)
     rows = store.node_rows(conn, task["id"])
+    calls = {n["id"] for n in old["nodes"] if n.get("agent_mode") == "require"
+             and skill_at(conn, task, old, n, "agent") is not None}
     olds, news = {n["id"]: n for n in old["nodes"]}, {n["id"]: n for n in new["nodes"]}
     # A running task's gate is its snapshot's: a stronger or weaker one comes with a new
     # task or library type, never by revising this one.
@@ -606,6 +608,11 @@ def revise(conn: sqlite3.Connection, task: sqlite3.Row, graph: str | dict | list
                 store.set_node(conn, task["id"], nid, status="pending", route=None)
             if not nid.startswith("params.") and nid != "optional_issue":
                 store.event(conn, task["id"], nid, "revise_change", reason)
+        for n in new["nodes"]:
+            if n["id"] in calls and n.get("agent_mode") == "require" and (
+                    skill_at(conn, task, new, n, "agent") is None):
+                summary += "\n" + i18n.t("graph.revise_agent_invalidated", nid=n["id"],
+                                           names=" | ".join(n["agent"]))
         store.event(conn, task["id"], "", "revise", summary)
         fields = {"graph": body}
         if title is not None:
@@ -1208,7 +1215,7 @@ def _layout(t: dict, rows: dict[str, sqlite3.Row], box) -> list[str]:  # noqa: C
     return lines
 
 
-def status_text(conn: sqlite3.Connection, task: sqlite3.Row, listed: bool = True,
+def status_text(conn: sqlite3.Connection, task: sqlite3.Row, listed: bool = True,  # noqa: C901
                 drawn: bool = True, brief: bool = False) -> str:
     """The graph as `bounded` draws it, then the ready nodes. `listed`: when it had to be
     cut, also every node on a line of its own, kept within MAX_CHARS with the graph.
@@ -1232,6 +1239,8 @@ def status_text(conn: sqlite3.Connection, task: sqlite3.Row, listed: bool = True
         r = rows[n["id"]]
         kind = " (external)" if n.get("kind") else ""
         lines.append(f"- ready `{n['id']}`{kind}: {n.get('do', '')}")
+        if n["id"] == "retro" and store.get_retro(conn, task["id"]) is None:
+            lines.append(i18n.t("graph.retro_next"))
         if n.get("skill"):
             called = i18n.t("graph.called" if skill_at(conn, task, t, n) else "graph.not_called")
             lines.append(i18n.t("graph.status_skill", names=" | ".join(n["skill"]), called=called))
