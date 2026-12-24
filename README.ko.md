@@ -159,10 +159,10 @@ uv run --locked --project /absolute/path/to/oh-my-graph-engineering --quiet omge
 Codex에서 워크플로 MCP 서버도 등록합니다.
 
 ```bash
-codex mcp add omge -- uv run --locked --project /absolute/path/to/oh-my-graph-engineering --quiet omge-mcp
+codex mcp add omge --env OMGE_CLIENT=codex -- uv run --locked --project /absolute/path/to/oh-my-graph-engineering --quiet omge-mcp
 ```
 
-`omge`가 이미 등록되어 있으면 같은 `uv run` 명령을 사용하도록 갱신합니다. 훅을 설치한 뒤 새
+`omge`가 이미 등록되어 있으면 위 명령을 다시 실행해 경로와 클라이언트 설정을 갱신합니다. 훅을 설치한 뒤 새
 Codex 세션을 시작하고 Codex가 표시하는 훅 신뢰 확인을 승인하세요. 다른 프로젝트 훅이 계속
 실행되도록 기존 `.codex/hooks.json` 항목을 유지하세요. 이 과정에서 추적되지 않는 파일이
 생기면 로컬 Git 제외 목록에 `/.codex/hooks.json`을 추가해 변경 검사에서 제외하세요.

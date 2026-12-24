@@ -156,10 +156,10 @@ uv run --locked --project /absolute/path/to/oh-my-graph-engineering --quiet omge
 Then register the workflow MCP server for Codex:
 
 ```bash
-codex mcp add omge -- uv run --locked --project /absolute/path/to/oh-my-graph-engineering --quiet omge-mcp
+codex mcp add omge --env OMGE_CLIENT=codex -- uv run --locked --project /absolute/path/to/oh-my-graph-engineering --quiet omge-mcp
 ```
 
-If `omge` is already registered, update its command to the same `uv run` command. Start a new Codex
+If `omge` is already registered, rerun the command to update its path and client setting. Start a new Codex
 session after installing the hooks and approve the hook trust prompt when Codex asks for it. Keep any
 existing `.codex/hooks.json` entries while merging the OMGE entries. If this creates an untracked
 file, add `/.codex/hooks.json` to your local Git excludes so the dirty-tree check ignores it.
