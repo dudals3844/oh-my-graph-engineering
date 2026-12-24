@@ -1,4 +1,4 @@
-"""Claude Code hook decisions, registered by the plugin as `omge hook <event>`.
+"""Claude Code and Codex hook decisions, registered by the plugin as `omge hook <event>`.
 
 Scope is decided here, per call: the session home is a git checkout. What a
 session answers for is decided by ownership, never by path: a session owns the
@@ -42,6 +42,8 @@ STOP_TEXT_MAX = 4000
 IDLE_CALLS = 1
 
 WRITE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
+PATCH_PATH = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$", re.M)
+CODEX_STOP_PREFIX = "[OMGE Stop]\n"
 #: A `wf_*` MCP tool under any server prefix.
 WF_TOOL = re.compile(r"^mcp__.+__wf_\w+$")
 #: The calls that make a session an owner — acting on a task, not reading it.
@@ -444,6 +446,13 @@ def _exempt(path: str) -> bool:
                           capture_output=True).returncode == 0
 
 
+def _edit_paths(tool: str, tool_input: dict, cwd: str) -> list[str | None]:
+    if tool == "apply_patch":
+        paths = PATCH_PATH.findall(tool_input.get("command", ""))
+        return [str(Path(cwd, os.path.expanduser(path))) for path in paths] or [None]
+    return [tool_input.get("file_path") or tool_input.get("notebook_path") or None]
+
+
 def pre_tool_use(conn: sqlite3.Connection, session: str, tool: str, tool_input: dict,  # noqa: C901
                  in_agent: bool = False, cwd: str | None = None) -> str | None:
     """Deny reason, or None to allow. Also where ownership is recorded: the MCP
@@ -470,8 +479,8 @@ def pre_tool_use(conn: sqlite3.Connection, session: str, tool: str, tool_input: 
     if tool == "Bash" and (reason := _git_guard(
             conn, tasks, tool_input.get("command", ""), cwd or os.getcwd())):
         return reason
-    if tool in WRITE_TOOLS:
-        paths = [tool_input.get("file_path") or tool_input.get("notebook_path") or None]
+    if tool in WRITE_TOOLS or tool == "apply_patch":
+        paths = _edit_paths(tool, tool_input, cwd or os.getcwd())
     elif tool == "Bash":
         # No-task local edits still fall to Stop's dirty-tree check.
         paths = _bash_writes(tool_input.get("command", ""), cwd or os.getcwd()) if tasks else []
@@ -579,8 +588,8 @@ def _write_hint(conn: sqlite3.Connection, session: str, tool: str, tool_input: d
     tasks = store.owned(conn, session) if session else []
     if not tasks:
         return None
-    paths = ([tool_input.get("file_path") or tool_input.get("notebook_path")]
-             if tool in WRITE_TOOLS else
+    paths = (_edit_paths(tool, tool_input, cwd)
+             if tool in WRITE_TOOLS or tool == "apply_patch" else
              _bash_writes(tool_input.get("command", ""), cwd) if tool == "Bash" else [])
     if any(p and not _exempt(p) and not any(
             Path(p).resolve().is_relative_to(Path(t["dir"]).resolve()) for t in tasks)
@@ -850,7 +859,8 @@ def stop(  # noqa: C901
     return 2, "\n".join(parts)
 
 
-def _stop_event(conn: sqlite3.Connection, home: str, session: str, waiting: bool) -> int:
+def _stop_event(conn: sqlite3.Connection, home: str, session: str, waiting: bool,
+                *, codex: bool = False) -> int:
     # Waiting on its own background agents/commands is not finishing: no checks, no
     # block, nothing shown; the completion notification wakes the
     # session and that Stop judges.
@@ -869,15 +879,19 @@ def _stop_event(conn: sqlite3.Connection, home: str, session: str, waiting: bool
         if len(text) > STOP_TEXT_MAX:
             tail = i18n.t("hooks.stop_text_tail")
             text = text[:STOP_TEXT_MAX - len(tail)] + tail
-        return _block("stop", text)
+        return _block("stop", text, codex=codex)
     if notes:
         print(json.dumps({"systemMessage": "\n".join(notes)}, ensure_ascii=False))
     return 0
 
 
-def _block(event: str, reason: str) -> int:
+def _block(event: str, reason: str, *, codex: bool = False) -> int:
     """An intentional block, as Claude Code's JSON with exit 0: exit 2 with stderr renders as
     a hook error. Stop's `additionalContext` keeps Claude going (`Stop hook feedback`)."""
+    if event == "stop" and codex:
+        print(json.dumps({"decision": "block", "reason": CODEX_STOP_PREFIX + reason},
+                         ensure_ascii=False))
+        return 0
     out = ({"hookEventName": "Stop", "additionalContext": reason} if event == "stop" else
            {"hookEventName": "PreToolUse", "permissionDecision": "deny",
             "permissionDecisionReason": reason})
@@ -906,7 +920,7 @@ def _show_only(event: str, tool: str, tool_input: dict, response: object) -> int
     return 0
 
 
-def main(event: str, stdin: str) -> int:  # noqa: C901
+def main(event: str, stdin: str, *, codex: bool = False) -> int:  # noqa: C901
     # Scope first, and fail OPEN if it cannot be decided (bad stdin, no git): a
     # wf that cannot tell whether a session is in scope must not trap
     # sessions that are not. Only in-scope failures fail closed.
@@ -918,7 +932,7 @@ def main(event: str, stdin: str) -> int:  # noqa: C901
         for key in ("file_path", "notebook_path"):
             if tool_input.get(key):
                 tool_input[key] = str(Path(base, os.path.expanduser(tool_input[key])))
-        home = scope(os.environ.get("CLAUDE_PROJECT_DIR") or base)
+        home = scope(base if codex else os.environ.get("CLAUDE_PROJECT_DIR") or base)
     except Exception as exc:
         print(i18n.t("hooks.scope_error", event=event, exc=repr(exc)), file=sys.stderr)
         return 0
@@ -932,7 +946,12 @@ def main(event: str, stdin: str) -> int:  # noqa: C901
             _grace(conn, event, session)
             return _show_only(event, tool, tool_input, data.get("tool_response"))
         if event == "stop":
-            return _stop_event(conn, home, session, bool(data.get("background_tasks")))
+            return _stop_event(conn, home, session, bool(data.get("background_tasks")), codex=codex)
+        if codex and event == "subagent-stop":
+            message = data.get("last_assistant_message")
+            if data.get("agent_id") and (role := data.get("agent_type")) and message:
+                post_tool_use(conn, session, "Agent", {"subagent_type": role}, message)
+            return 0
         if event == "pre-tool-use":
             reason = pre_tool_use(conn, session, tool, tool_input, bool(data.get("agent_id")), base)
             if reason:
@@ -946,8 +965,11 @@ def main(event: str, stdin: str) -> int:  # noqa: C901
                 print(json.dumps(out, ensure_ascii=False))
             return 0
         prompt = data.get("prompt", "")
-        human = (data["source"] == "user" if "source" in data
-                 else not INJECTED_PROMPT.match(prompt.lstrip()))
+        if codex:
+            human = not prompt.startswith(CODEX_STOP_PREFIX)
+        else:
+            human = (data["source"] == "user" if "source" in data
+                     else not INJECTED_PROMPT.match(prompt.lstrip()))
         text = (session_start(conn, session) if event == "session-start"
                 else user_prompt(conn, session, prompt, human=human))
         if text:
@@ -958,4 +980,6 @@ def main(event: str, stdin: str) -> int:  # noqa: C901
         print(error, file=sys.stderr)
         if event == "pre-tool-use":
             return _block(event, error)
+        if event == "stop" and codex:
+            return _block(event, error, codex=True)
         return 2 if event == "stop" else 0

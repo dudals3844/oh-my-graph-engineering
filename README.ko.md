@@ -140,6 +140,33 @@ omge는 작업을 노드 목록으로 바꾸고, 각 노드에는 닫히기 전�
 - **번들 스킬**: `/omge:setup`, `/omge:graph`, `omge:writing-a-plan`, `omge:improving-skills`.
 - **영어 또는 한국어** 런타임 메시지 (`OMGE_LANG`).
 
+## Codex
+
+Codex에서도 네이티브 command hook으로 같은 그래프 강제를 사용할 수 있습니다. Codex 통합은
+`SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop` 이벤트를 지원합니다.
+Claude Code 슬래시 명령과 Claude 전용 스킬 호출 기록은 지원 범위에 포함되지 않습니다.
+`SubagentStop`은 Codex 서브에이전트의 최종 응답을 리뷰와 `agent:` 게이트에 기록합니다.
+해당 게이트에는 Codex에서 사용할 수 있는 역할 이름을 지정하세요.
+
+이 저장소를 체크아웃한 뒤 `hooks/codex-hooks.json` 내용을 프로젝트의 `.codex/hooks.json`에
+기존 설정과 병합해 넣으세요. 복사한 항목의 `__OMGE_ROOT__`를 이 저장소의 절대 경로로 바꿉니다.
+명령은 잠긴 프로젝트 환경을 사용합니다.
+
+```text
+uv run --locked --project /absolute/path/to/oh-my-graph-engineering --quiet omge hook session-start --codex
+```
+
+Codex에서 워크플로 MCP 서버도 등록합니다.
+
+```bash
+codex mcp add omge -- uv run --locked --project /absolute/path/to/oh-my-graph-engineering --quiet omge-mcp
+```
+
+`omge`가 이미 등록되어 있으면 같은 `uv run` 명령을 사용하도록 갱신합니다. 훅을 설치한 뒤 새
+Codex 세션을 시작하고 Codex가 표시하는 훅 신뢰 확인을 승인하세요. 다른 프로젝트 훅이 계속
+실행되도록 기존 `.codex/hooks.json` 항목을 유지하세요. 이 과정에서 추적되지 않는 파일이
+생기면 로컬 Git 제외 목록에 `/.codex/hooks.json`을 추가해 변경 검사에서 제외하세요.
+
 ## 빠른 시작
 
 Claude Code 세션 안에서:
