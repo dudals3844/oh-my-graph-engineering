@@ -2,7 +2,7 @@
 
 <h1 align="center">omge</h1>
 
-<p align="center"><strong>oh-my-graph-engineering</strong>: run Claude Code work as a checked graph, and let every task improve the next one.</p>
+<p align="center"><strong>oh-my-graph-engineering</strong>: run Claude Code or Codex work as a checked graph, and let every task improve the next one.</p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
@@ -137,6 +137,32 @@ learned back into a reusable library of workflow types.
 - **Role agents**: explorer, implementer, reviewer and planner, each pinned to a model alias you can swap.
 - **Bundled skills**: `/omge:setup`, `/omge:graph`, `omge:writing-a-plan` and `omge:improving-skills`.
 - **English or Korean** runtime messages (`OMGE_LANG`).
+
+## Codex
+
+Codex can use the same graph enforcement through its native command hooks. The Codex integration covers
+`SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, and `Stop`. It does not install Claude
+Code slash commands or Claude-specific skill receipts. `SubagentStop` records native subagent final
+responses for review and `agent:` gates. Use roles available in Codex for those gates.
+
+From a checkout of this repository, copy `hooks/codex-hooks.json` into the project's `.codex/hooks.json`,
+merging it with any existing hook configuration. Replace `__OMGE_ROOT__` in the copied entries with the
+absolute path to this checkout. The commands use the locked project environment, for example:
+
+```text
+uv run --locked --project /absolute/path/to/oh-my-graph-engineering --quiet omge hook session-start --codex
+```
+
+Then register the workflow MCP server for Codex:
+
+```bash
+codex mcp add omge -- uv run --locked --project /absolute/path/to/oh-my-graph-engineering --quiet omge-mcp
+```
+
+If `omge` is already registered, update its command to the same `uv run` command. Start a new Codex
+session after installing the hooks and approve the hook trust prompt when Codex asks for it. Keep any
+existing `.codex/hooks.json` entries while merging the OMGE entries. If this creates an untracked
+file, add `/.codex/hooks.json` to your local Git excludes so the dirty-tree check ignores it.
 
 ## Quick Start
 

@@ -35,14 +35,17 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     hook = sub.add_parser(
         "hook", help=t("cli.hook_help"), description=t("cli.hook_description"))
-    hook.add_argument("event", choices=EVENTS, help=t("cli.event_help"))
+    hook.add_argument("event", choices=(*EVENTS, "subagent-stop"), help=t("cli.event_help"))
+    hook.add_argument("--codex", action="store_true", help="use the Codex hook protocol")
     status = sub.add_parser(
         "status", help=t("cli.status_help"), description=t("cli.status_description"))
     status.add_argument("--all", action="store_true",
                         help=t("cli.all_help"))
     args = parser.parse_args(argv)
     if args.command == "hook":
-        return hooks.main(args.event, sys.stdin.read())
+        if args.event == "subagent-stop" and not args.codex:
+            hook.error("subagent-stop requires --codex")
+        return hooks.main(args.event, sys.stdin.read(), codex=args.codex)
     conn = store.connect()
     tasks = conn.execute(f"SELECT * FROM task WHERE state IN {store.OPEN_STATES!r}").fetchall()
     if not tasks:
