@@ -2,11 +2,13 @@
 
 import io
 import json
+import os
 import subprocess
 import sys
+from pathlib import Path
 
 from omge import cli, hooks, server, store
-from tests.conftest import start
+from tests.conftest import make_repo, start
 
 
 def run_hook(monkeypatch, capsys, repo, event, **data):
@@ -63,3 +65,19 @@ def test_codex_subagent_stop_records_native_review(workflows, repo, monkeypatch,
                         last_assistant_message=f"Verdict: pass\nReviewed SHA: {head}\n")
     row = conn.execute("SELECT detail FROM event WHERE task = ? AND kind = 'review'", (tid,)).fetchone()
     assert json.loads(row[0]) == {"agent": "reviewer", "verdict": "pass", "sha": head, "head": head}
+
+
+def test_worktree_launcher_scopes_even_a_broken_uv(repo, tmp_path):
+    launcher = Path(__file__).resolve().parents[1] / "hooks" / "codex-worktree.sh"
+    other = make_repo(tmp_path / "other")
+    fake_uv = tmp_path / "uv"
+    fake_uv.write_text("#!/bin/sh\nexit 7\n")
+    fake_uv.chmod(0o700)
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"}
+    command = ["sh", str(launcher), repo, "stop"]
+    outside = subprocess.run(command, cwd=other, env=env, capture_output=True, text=True)
+    assert outside.returncode == 0
+    assert not outside.stderr
+    inside = subprocess.run(command, cwd=repo, env=env, capture_output=True, text=True)
+    assert inside.returncode == 2
+    assert "failed (exit 7)" in inside.stderr

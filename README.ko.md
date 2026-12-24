@@ -167,6 +167,12 @@ Codex 세션을 시작하고 Codex가 표시하는 훅 신뢰 확인을 승인�
 실행되도록 기존 `.codex/hooks.json` 항목을 유지하세요. 이 과정에서 추적되지 않는 파일이
 생기면 로컬 Git 제외 목록에 `/.codex/hooks.json`을 추가해 변경 검사에서 제외하세요.
 
+연결된 Git worktree에서 프로젝트 훅이 Codex 목록에 나타나지 않으면 같은 항목을 사용자
+`hooks.json`(기본 `~/.codex/hooks.json`)에 병합하세요. 각 명령은
+`sh "/oh-my-graph-engineering의/절대/경로/hooks/codex-worktree.sh" "/worktree의/절대/경로" <event>`로
+바꾸고 기존 이벤트 이름(예: `session-start`)을 전달하세요. 지정한 체크아웃에서만 OMGE가
+실행됩니다. 훅이 중복 실행되지 않도록 한 위치에만 등록하세요.
+
 ## 빠른 시작
 
 Claude Code 세션 안에서:

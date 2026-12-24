@@ -164,6 +164,12 @@ session after installing the hooks and approve the hook trust prompt when Codex 
 existing `.codex/hooks.json` entries while merging the OMGE entries. If this creates an untracked
 file, add `/.codex/hooks.json` to your local Git excludes so the dirty-tree check ignores it.
 
+If Codex does not list the project hooks in a linked Git worktree, merge the entries into
+the Codex user `hooks.json` (usually `~/.codex/hooks.json`). Replace each command with
+`sh "/absolute/path/to/oh-my-graph-engineering/hooks/codex-worktree.sh" "/absolute/path/to/worktree" <event>`,
+keeping the event name from the original command (for example, `session-start`). The launcher
+only runs OMGE in that checkout. Use one hook location to avoid duplicate runs.
+
 ## Quick Start
 
 Inside Claude Code:
