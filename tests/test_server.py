@@ -5,7 +5,7 @@ from contextlib import closing
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from omge import graph, server, store
+from omge import checks, graph, server, store
 from tests.conftest import start
 
 
@@ -103,3 +103,19 @@ nodes:
     on_fail: retry
 """,
         }))
+
+
+
+@pytest.mark.parametrize("client", [None, "codex"])
+def test_wf_retro_only_suggests_the_claude_skill_to_other_clients(workflows, repo, monkeypatch, client):
+    task = start(repo)
+    if client is None:
+        monkeypatch.delenv("OMGE_CLIENT", raising=False)
+    else:
+        monkeypatch.setenv("OMGE_CLIENT", client)
+    monkeypatch.setattr(checks, "skip_retro", lambda *_: None)
+    result = asyncio.run(server.mcp.call_tool("wf_retro", {
+        "task": task, "verdict": "skip", "reason": "Test client-specific follow-up",
+    }))
+    assert "retro skipped" in result.content[0].text
+    assert ("omge:improving-skills" in result.content[0].text) == (client != "codex")

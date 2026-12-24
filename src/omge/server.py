@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import functools
 import json
+import os
 import sqlite3
 import traceback
 from contextlib import closing
@@ -27,6 +28,12 @@ RETRO_EVIDENCE_MAX = 8000
 # Recorded verdicts are improving-skills' trigger (`server.skills_nudge`) — without that
 # line agents never make the pass. The engine's own skip (checks._retro_idle) records no
 # verdict, so no nudge there.
+
+
+def _skills_nudge() -> str:
+    if os.environ.get("OMGE_CLIENT") == "codex":
+        return ""
+    return i18n.t("server.skills_nudge")
 
 
 def _tool(fn):
@@ -223,7 +230,7 @@ def wf_retro(issue_url: str | None = None, task: int | None = None,
         if verdict == "skip":
             checks.skip_retro(conn, row, reason or "")
             return (i18n.t("server.retro_skipped", id=row['id'], reason=(reason or '').strip())
-                    + i18n.t("server.skills_nudge"))
+                    + _skills_nudge())
         if structural_review is not None:
             if verdict is not None:
                 raise graph_.WfError("review submission and final verdict are separate calls")
@@ -249,7 +256,7 @@ def wf_retro(issue_url: str | None = None, task: int | None = None,
             raise graph_.WfError("successful independent structural_review hook receipt required")
         return (evidence + "\n\n" + graph_.record_retro(
             conn, row, verdict, deviations, name, match, graph, reason, applied, review_id, dismissed)
-            + i18n.t("server.skills_nudge"))
+            + _skills_nudge())
 
 
 @_tool
